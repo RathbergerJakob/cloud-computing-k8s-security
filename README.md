@@ -258,4 +258,45 @@ kind delete cluster --name cloud-computing
 ```
  
 Finally, remove the `127.0.0.1 invadium.kube` and `127.0.0.1 unguard.kube` line from `/etc/hosts` if you no longer need it.
- 
+
+# Cloud Computing k8s Security: Invadium exploits Setup Guide
+Now as you have the cluster running locally, we configure invadium to run the exploints.
+Make sure that your local cluster is running.
+
+## SSRF exploit
+### What is SSRF
+A Server-Side Request Forgery (SSRF) attack is when an attacker tricks a server, so that the server executes a network request, which the attacker can not execute due to missing permissions. In our example we take it even further by passing a file-url to the local system which then gives the attacker access to a local ca cert and jwt.
+### Unguard SSRF attack surface
+Unguard has a service called `unguard-proxy-service`. This service has an api.
+See file [ProxyController.java](https://github.com/dynatrace-oss/unguard/blob/main/src/proxy-service/src/main/java/org/dynatrace/ssrfservice/ProxyController.java)
+
+We can call the api endpoint GET http://unguard-proxy-service.unguard.svc.cluster.local/image?url=whatever-url, and the proxy-service is calling the url for us, providing us with the result of the nested call to `whatever-url`.
+`whatever-url` can be, yeah, a lot. It can be the url of a local service or the url to a ressource in the internet, as our proxy-service has internet access. In our example, we pass a file-url to access the local filesystem of our proxy-service. Specifically we focus on two urls, namely `file:///var/run/secrets/kubernetes.io/serviceaccount/token` and `file:///var/run/secrets/kubernetes.io/serviceaccount/ca.crt`.
+With that we can get the jwt and the API server CA certificate of the proxy-service through SSRF.
+After the call, the attacker owns both files and can now access critical administrative cluster apis.
+In our exploit we create a new pod `ssrf-pwned` and run it.
+Voilà, SSRF at it's best.
+
+### Creating the invadium SSRF attack
+First, we have to find the `invadium-backend` pods name. To list all pods of namespace `invadium` run the following command:
+```bash
+kubectl -n invadium get pods
+```
+Copy the name of the `invadium-backend` pod.
+Copy the file `invadium/unguard-ssrf.yaml` to the invadium-backend pod with the following command:
+```bash
+kubectl cp ./invadium/unguard-ssrf.yaml invadium/<invadium-backend-pod-name>:/config
+```
+
+You can connect to the `invadium-backend` pod docker container to check if the file was successfully copied. For this run the following command:
+```bash
+kubectl exec -n invadium -it <invadium-backend-pod-name> -- /bin/sh
+```
+
+Now restart the invadium namespace, which will load the new invadium configuration file `unguard-ssrf.yaml`.
+```bash
+kubectl rollout restart deployment -n invadium
+```
+You are all set up to run the SSRF attack.
+Open `http://invadium.kube/`. You should see an exploit called `Unguard SSRF` in the UI.
+Now, click yourself through the exploit.
