@@ -27,7 +27,7 @@ desc: |
 
   Every step prints clear [+] / [-] markers and the leaked or fetched data
   to the invadium logs so the impact is directly visible.
-image: curlimages/curl
+image: curlimages/curl:8.11.1
 env:
   - name: PROXY_SERVICE_ADDRESS
     value: http://unguard-proxy-service.unguard.svc.cluster.local

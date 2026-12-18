@@ -278,6 +278,12 @@ In our exploit we create a new pod `ssrf-pwned` and run it.
 Voilà, SSRF at it's best.
 
 ### Creating the invadium SSRF attack
+Pull image and provide to the cluster:
+```bash
+docker pull curlimages/curl:8.11.1
+kind load docker-image curlimages/curl:8.11.1 --name cloud-computing
+```
+
 First, we have to find the `invadium-backend` pods name. To list all pods of namespace `invadium` run the following command:
 ```bash
 kubectl -n invadium get pods
