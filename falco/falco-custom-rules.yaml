@@ -1,0 +1,46 @@
+- rule: Service-Account Token Read
+  desc: Detect a process that reads a K8s service-account token
+  condition: >
+    open_read
+    and container
+    and proc_name_exists
+    and k8s.ns.name = "unguard"
+    and fd.name endswith /token
+  output: >
+    Service-Account token accessed |
+    Process=%proc.name, File=%fd.name, Command=%proc.cmdline,
+    Container=%container.name, Pod=%k8s.pod.name, Namespace=%k8s.ns.name
+  priority: WARNING
+  tags: [ssrf]
+
+- rule: Unguard Shell Processed
+  desc: Detect shell processes spawned in Invadium
+  condition: >
+    spawned_process
+    and container
+    and proc_name_exists
+    and shell_procs
+    and k8s.ns.name = "invadium"
+  output: >
+    Shell execution inside Invadium |
+    User=%user.name, Container_ID=%container.id,
+    Container_Name=%container.name,
+    Shell=%proc.name Parent=%proc.pname Cmdline=%proc.cmdline
+  priority: WARNING
+  tags: [ssrf]
+
+- rule: Curl executed inside Invadium
+  desc: Detect curl execution inside Invadium
+  condition: >
+    spawned_process
+    and container
+    and proc_name_exists
+    and proc.name = curl
+    and k8s.ns.name = "invadium"
+  output: >
+    Curl executed inside Invadium |
+    Process=%proc.name, Command=%proc.cmdline,
+    Parent=%proc.pname, Container=%container.name,
+    Pod=%k8s.pod.name, Namespace=%k8s.ns.name
+  priority: WARNING
+  tags: [ssrf]
